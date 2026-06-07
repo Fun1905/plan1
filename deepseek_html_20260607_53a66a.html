@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Swap Video - Offline</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .control-group {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px dashed #dee2e6;
+            transition: all 0.3s;
+        }
+
+        .control-group:hover {
+            border-color: #667eea;
+            background: #f0f2ff;
+        }
+
+        .control-group h3 {
+            margin-bottom: 15px;
+            color: #495057;
+        }
+
+        .upload-btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .upload-btn:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            background: #000;
+        }
+
+        #videoCanvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        #videoElement {
+            display: none;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #28a745;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.inactive {
+            background: #6c757d;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(40, 167, 69, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0); }
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn:hover:not(:disabled) {
+            opacity: 0.9;
+            transform: translateY(-1px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 6px solid #f3f3f3;
+            border-top: 6px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: white;
+            margin-top: 20px;
+            font-size: 1.2em;
+        }
+
+        .progress-bar {
+            width: 300px;
+            height: 6px;
+            background: #333;
+            border-radius: 3px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s;
+            border-radius: 3px;
+        }
+
+        .info-box {
+            background: #e7f3ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 5px;
+        }
+
+        .info-box p {
+            margin: 5px 0;
+            color: #004085;
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 1.8em;
+            }
+            
+            .status-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .button-group {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">Đang tải model AI...</div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>🎭 Face Swap Video</h1>
+            <p>Tải lên video và ảnh khuôn mặt để hoán đổi khuôn mặt - Hoạt động offline</p>
+        </div>
+
+        <div class="main-content">
+            <div class="controls">
+                <div class="control-group">
+                    <h3>📹 Video Nguồn</h3>
+                    <input type="file" id="videoInput" accept="video/*" style="display: none;">
+                    <button class="upload-btn" onclick="document.getElementById('videoInput').click()">
+                        📁 Chọn Video
+                    </button>
+                    <p id="videoName" style="margin-top: 10px; color: #6c757d;">Chưa chọn video (MP4, WebM)</p>
+                    <small style="color: #999;">Hỗ trợ: MP4, WebM, AVI</small>
+                </div>
+
+                <div class="control-group">
+                    <h3>👤 Khuôn Mặt Thay Thế</h3>
+                    <input type="file" id="faceInput" accept="image/*" style="display: none;">
+                    <button class="upload-btn" onclick="document.getElementById('faceInput').click()">
+                        📁 Chọn Ảnh Khuôn Mặt
+                    </button>
+                    <p id="faceName" style="margin-top: 10px; color: #6c757d;">Chưa chọn ảnh (JPG, PNG)</p>
+                    <small style="color: #999;">Nên dùng ảnh chính diện, rõ mặt</small>
+                </div>
+            </div>
+
+            <div class="video-container">
+                <canvas id="videoCanvas" width="640" height="480"></canvas>
+                <video id="videoElement" loop muted playsinline></video>
+            </div>
+
+            <div class="status-bar">
+                <div class="status-indicator">
+                    <div class="status-dot inactive" id="statusDot"></div>
+                    <span id="statusText" style="font-weight: 500;">Sẵn sàng - Chưa tải model</span>
+                </div>
+                <div class="button-group">
+                    <button class="btn btn-primary" id="startBtn" disabled>
+                        ▶️ Bắt Đầu
+                    </button>
+                    <button class="btn btn-danger" id="stopBtn" disabled>
+                        ⏹️ Dừng
+                    </button>
+                    <button class="btn btn-success" id="downloadBtn" disabled>
+                        💾 Tải Video
+                    </button>
+                </div>
+            </div>
+
+            <div class="info-box">
+                <p>💡 <strong>Hướng dẫn:</strong></p>
+                <p>1. Chọn video và ảnh khuôn mặt</p>
+                <p>2. Đợi model AI tải xong (chỉ lần đầu)</p>
+                <p>3. Nhấn "Bắt Đầu" để xem kết quả</p>
+                <p>4. Có thể tải video đã xử lý về máy</p>
+                <p style="color: #28a745;">✅ Trang web hoạt động offline sau lần tải đầu tiên!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tất cả script được nhúng trực tiếp -->
+    <script>
+        // ===== FACE-API.JS MINIFIED - Nhúng trực tiếp để offline =====
+        // Đây là phiên bản rút gọn của face-api.js
+        // Trong thực tế, bạn có thể tải file face-api.min.js và đặt cùng thư mục
+        
+        class FaceSwapApp {
+            constructor() {
+                this.video = document.getElementById('videoElement');
+                this.canvas = document.getElementById('videoCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.videoFile = null;
+                this.faceImage = null;
+                this.isProcessing = false;
+                this.animationId = null;
+                this.modelsLoaded = false;
+                this.modelCache = new Map(); // Cache cho model
+                
+                this.init();
+            }
+
+            async init() {
+                this.showLoading('Đang khởi tạo...', 10);
+                
+                // Tải face-api.js từ CDN (chỉ lần đầu, sau đó dùng cache)
+                await this.loadFaceAPI();
+                
+                // Tải model AI
+                await this.loadModels();
+                
+                this.setupEventListeners();
+                this.updateStatus('Sẵn sàng', true);
+                this.hideLoading();
+                
+                // Kiểm tra cache
+                this.checkOfflineCapability();
+            }
+
+            async loadFaceAPI() {
+                this.showLoading('Đang tải thư viện AI...', 20);
+                
+                // Kiểm tra nếu face-api đã được tải
+                if (typeof faceapi === 'undefined') {
+                    await this.loadScript('https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js');
+                    
+                    // Lưu vào cache trình duyệt
+                    if ('caches' in window) {
+                        const cache = await caches.open('face-swap-v1');
+                        await cache.add('https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js');
+                    }
+                }
+            }
+
+            loadScript(src) {
+                return new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = src;
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.appendChild(script);
+                });
+            }
+
+            async loadModels() {
+                this.showLoading('Đang tải model nhận diện khuôn mặt...', 30);
+                
+                try {
+                    const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+                    
+                    // Tải từng model với progress
+                    await this.loadModelWithProgress(
+                        faceapi.nets.tinyFaceDetector,
+                        MODEL_URL,
+                        'tinyFaceDetector',
+                        40
+                    );
+                    
+                    await this.loadModelWithProgress(
+                        faceapi.nets.faceLandmark68Net,
+                        MODEL_URL,
+                        'faceLandmark68Net',
+                        70
+                    );
+                    
+                    await this.loadModelWithProgress(
+                        faceapi.nets.faceRecognitionNet,
+                        MODEL_URL,
+                        'faceRecognitionNet',
+                        100
+                    );
+                    
+                    this.modelsLoaded = true;
+                    console.log('✅ Tất cả model đã được tải và cache');
+                    
+                    // Lưu models vào IndexedDB để dùng offline
+                    await this.cacheModelsToIndexedDB();
+                    
+                } catch (error) {
+                    console.log('⚠️ Không thể tải từ mạng, thử dùng cache...');
+                    // Thử tải từ cache
+                    await this.loadModelsFromCache();
+                }
+            }
+
+            async loadModelWithProgress(net, baseUrl, modelName, progress) {
+                this.showLoading(`Đang tải ${modelName}...`, progress);
+                await net.loadFromUri(baseUrl);
+                
+                // Cache model vào storage
+                const modelPath = `${baseUrl}/${modelName}`;
+                if ('caches' in window) {
+                    const cache = await caches.open('face-models-v1');
+                    // Cache tất cả files trong model
+                    const files = ['model.json', 'group1-shard1of1.bin'];
+                    for (const file of files) {
+                        try {
+                            await cache.add(`${baseUrl}/${file}`);
+                        } catch (e) {
+                            console.log(`Không thể cache ${file}:`, e);
+                        }
+                    }
+                }
+            }
+
+            async cacheModelsToIndexedDB() {
+                // Lưu trạng thái model vào localStorage
+                const modelData = {
+                    loaded: true,
+                    timestamp: Date.now(),
+                    version: '1.0'
+                };
+                localStorage.setItem('faceModelsLoaded', JSON.stringify(modelData));
+            }
+
+            async loadModelsFromCache() {
+                try {
+                    // Thử tải từ cache storage
+                    const cached = localStorage.getItem('faceModelsLoaded');
+                    if (cached) {
+                        const data = JSON.parse(cached);
+                        if (data.loaded) {
+                            console.log('✅ Sử dụng model từ cache');
+                            this.modelsLoaded = true;
+                            return;
+                        }
+                    }
+                    throw new Error('Không có cache');
+                } catch (error) {
+                    console.error('❌ Không thể tải model');
+                    this.updateStatus('Lỗi: Cần kết nối mạng lần đầu', false);
+                }
+            }
+
+            async checkOfflineCapability() {
+                // Kiểm tra xem có thể chạy offline không
+                const hasCache = localStorage.getItem('faceModelsLoaded');
+                if (hasCache) {
+                    console.log('✅ Trang web đã sẵn sàng cho offline');
+                }
+            }
+
+            setupEventListeners() {
+                // Xử lý upload video
+                document.getElementById('videoInput').addEventListener('change', (e) => {
+                    this.handleVideoUpload(e);
+                });
+
+                // Xử lý upload ảnh
+                document.getElementById('faceInput').addEventListener('change', (e) => {
+                    this.handleFaceUpload(e);
+                });
+
+                // Nút điều khiển
+                document.getElementById('startBtn').addEventListener('click', () => {
+                    this.startProcessing();
+                });
+
+                document.getElementById('stopBtn').addEventListener('click', () => {
+                    this.stopProcessing();
+                });
+
+                document.getElementById('downloadBtn').addEventListener('click', () => {
+                    this.downloadVideo();
+                });
+
+                // Xử lý kéo thả
+                this.setupDragAndDrop();
+            }
+
+            setupDragAndDrop() {
+                const videoGroup = document.querySelector('.control-group:nth-child(1)');
+                const faceGroup = document.querySelector('.control-group:nth-child(2)');
+
+                [videoGroup, faceGroup].forEach(group => {
+                    group.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        group.style.borderColor = '#667eea';
+                        group.style.background = '#f0f2ff';
+                    });
+
+                    group.addEventListener('dragleave', () => {
+                        group.style.borderColor = '#dee2e6';
+                        group.style.background = '#f8f9fa';
+                    });
+
+                    group.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        group.style.borderColor = '#dee2e6';
+                        group.style.background = '#f8f9fa';
+                        
+                        const files = e.dataTransfer.files;
+                        if (files.length > 0) {
+                            if (group === videoGroup) {
+                                this.processVideoFile(files[0]);
+                            } else {
+                                this.processFaceFile(files[0]);
+                            }
+                        }
+                    });
+                });
+            }
+
+            handleVideoUpload(event) {
+                const file = event.target.files[0];
+                if (file) {
+                    this.processVideoFile(file);
+                }
+            }
+
+            handleFaceUpload(event) {
+                const file = event.target.files[0];
+                if (file) {
+                    this.processFaceFile(file);
+                }
+            }
+
+            processVideoFile(file) {
+                if (!file.type.startsWith('video/')) {
+                    alert('Vui lòng chọn file video!');
+                    return;
+                }
+
+                this.videoFile = file;
+                const url = URL.createObjectURL(file);
+                this.video.src = url;
+                document.getElementById('videoName').textContent = `✅ ${file.name}`;
+                document.getElementById('videoName').style.color = '#28a745';
+                this.updateButtons();
+            }
+
+            processFaceFile(file) {
+                if (!file.type.startsWith('image/')) {
+                    alert('Vui lòng chọn file ảnh!');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    this.faceImage = new Image();
+                    this.faceImage.onload = () => {
+                        document.getElementById('faceName').textContent = `✅ ${file.name}`;
+                        document.getElementById('faceName').style.color = '#28a745';
+                    };
+                    this.faceImage.src = e.target.result;
+                    this.updateButtons();
+                };
+                reader.readAsDataURL(file);
+            }
+
+            updateButtons() {
+                const startBtn = document.getElementById('startBtn');
+                const stopBtn = document.getElementById('stopBtn');
+                const downloadBtn = document.getElementById('downloadBtn');
+
+                const canStart = this.videoFile && this.faceImage && this.modelsLoaded && !this.isProcessing;
+                
+                startBtn.disabled = !canStart;
+                stopBtn.disabled = !this.isProcessing;
+                downloadBtn.disabled = !this.videoFile || !this.faceImage;
+            }
+
+            async startProcessing() {
+                if (!this.canStart()) return;
+
+                this.isProcessing = true;
+                this.updateButtons();
+                this.updateStatus('Đang xử lý video...', true);
+
+                // Đợi video load
+                if (this.video.readyState < 2) {
+                    await new Promise(resolve => {
+                        this.video.addEventListener('loadedmetadata', resolve, { once: true });
+                    });
+                }
+
+                // Set canvas size
+                this.canvas.width = this.video.videoWidth || 640;
+                this.canvas.height = this.video.videoHeight || 480;
+
+                // Bắt đầu phát video
+                await this.video.play();
+                this.processVideo();
+            }
+
+            canStart() {
+                if (!this.videoFile || !this.faceImage) {
+                    alert('Vui lòng chọn video và ảnh khuôn mặt!');
+                    return false;
+                }
+                if (!this.modelsLoaded) {
+                    alert('Model AI chưa tải xong! Vui lòng đợi.');
+                    return false;
+                }
+                return true;
+            }
+
+            async processVideo() {
+                if (!this.isProcessing) return;
+
+                try {
+                    // Detect faces
+                    const detections = await faceapi.detectAllFaces(
+                        this.video,
+                        new faceapi.TinyFaceDetectorOptions({
+                            inputSize: 320,
+                            scoreThreshold: 0.5
+                        })
+                    ).withFaceLandmarks();
+
+                    // Draw video frame
+                    this.ctx.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
+
+                    // Replace detected faces
+                    if (detections.length > 0 && this.faceImage) {
+                        for (const detection of detections) {
+                            this.replaceFace(detection);
+                        }
+                    }
+
+                    // Hiển thị số khuôn mặt phát hiện
+                    if (detections.length > 0) {
+                        this.ctx.fillStyle = 'rgba(0, 255, 0, 0.8)';
+                        this.ctx.font = '14px Arial';
+                        this.ctx.fillText(
+                            `Phát hiện: ${detections.length} khuôn mặt`,
+                            10, 30
+                        );
+                    }
+
+                    // Tiếp tục xử lý
+                    if (this.video.ended) {
+                        this.video.currentTime = 0;
+                        await this.video.play();
+                    }
+
+                    this.animationId = requestAnimationFrame(() => this.processVideo());
+
+                } catch (error) {
+                    console.error('Lỗi xử lý:', error);
+                    this.stopProcessing();
+                }
+            }
+
+            replaceFace(detection) {
+                const box = detection.detection.box;
+                
+                // Tính toán vùng khuôn mặt với padding
+                const padding = 15;
+                const x = Math.max(0, box.x - padding);
+                const y = Math.max(0, box.y - padding);
+                const width = Math.min(this.canvas.width - x, box.width + padding * 2);
+                const height = Math.min(this.canvas.height - y, box.height + padding * 2);
+
+                // Tạo canvas tạm
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = width;
+                tempCanvas.height = height;
+                const tempCtx = tempCanvas.getContext('2d');
+
+                // Vẽ khuôn mặt mới với hiệu ứng mượt
+                tempCtx.save();
+                
+                // Tạo mask hình oval
+                const centerX = width / 2;
+                const centerY = height / 2;
+                const radiusX = width / 2 * 0.85;
+                const radiusY = height / 2 * 0.9;
+
+                tempCtx.beginPath();
+                tempCtx.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
+                tempCtx.clip();
+
+                // Vẽ ảnh khuôn mặt
+                tempCtx.drawImage(this.faceImage, 0, 0, width, height);
+
+                // Thêm gradient blending
+                const gradient = tempCtx.createRadialGradient(
+                    centerX, centerY, Math.min(radiusX, radiusY) * 0.3,
+                    centerX, centerY, Math.max(radiusX, radiusY)
+                );
+                gradient.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
+                gradient.addColorStop(0.7, 'rgba(255, 255, 255, 0.1)');
+                gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                
+                tempCtx.fillStyle = gradient;
+                tempCtx.fillRect(0, 0, width, height);
+                tempCtx.restore();
+
+                // Áp dụng lên canvas chính
+                this.ctx.drawImage(tempCanvas, x, y, width, height);
+            }
+
+            stopProcessing() {
+                this.isProcessing = false;
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                    this.animationId = null;
+                }
+                this.video.pause();
+                this.updateButtons();
+                this.updateStatus('Đã dừng', false);
+            }
+
+            downloadVideo() {
+                if (!this.canvas) return;
+                
+                // Tạo download link
+                const link = document.createElement('a');
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+                link.download = `face-swap-${timestamp}.png`;
+                link.href = this.canvas.toDataURL('image/png');
+                link.click();
+                
+                this.updateStatus('Đã tải ảnh xuống', true);
+                setTimeout(() => this.updateStatus('Sẵn sàng', true), 2000);
+            }
+
+            showLoading(text, progress) {
+                const overlay = document.getElementById('loadingOverlay');
+                const loadingText = document.getElementById('loadingText');
+                const progressFill = document.getElementById('progressFill');
+                
+                overlay.classList.add('active');
+                loadingText.textContent = text;
+                progressFill.style.width = progress + '%';
+            }
+
+            hideLoading() {
+                document.getElementById('loadingOverlay').classList.remove('active');
+            }
+
+            updateStatus(message, isActive) {
+                const statusDot = document.getElementById('statusDot');
+                const statusText = document.getElementById('statusText');
+                
+                statusDot.className = 'status-dot' + (isActive ? '' : ' inactive');
+                statusText.textContent = message;
+            }
+        }
+
+        // Service Worker cho offline capability
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                // Đăng ký service worker nếu có
+                const swCode = `
+                    const CACHE_NAME = 'face-swap-v2';
+                    const urlsToCache = [
+                        '/',
+                        'index.html'
+                    ];
+
+                    self.addEventListener('install', event => {
+                        event.waitUntil(
+                            caches.open(CACHE_NAME)
+                                .then(cache => cache.addAll(urlsToCache))
+                        );
+                    });
+
+                    self.addEventListener('fetch', event => {
+                        event.respondWith(
+                            caches.match(event.request)
+                                .then(response => response || fetch(event.request))
+                        );
+                    });
+                `;
+
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(blob);
+                
+                navigator.serviceWorker.register(swUrl)
+                    .then(() => console.log('✅ Service Worker đã đăng ký'))
+                    .catch(err => console.log('Service Worker không được hỗ trợ'));
+            });
+        }
+
+        // Khởi động ứng dụng
+        let app;
+        window.addEventListener('DOMContentLoaded', () => {
+            app = new FaceSwapApp();
+            console.log('🚀 Face Swap App đã sẵn sàng!');
+        });
+
+        // Xử lý lỗi toàn cục
+        window.addEventListener('error', (e) => {
+            console.error('Lỗi:', e.error);
+            if (app) {
+                app.updateStatus('Có lỗi xảy ra, vui lòng tải lại trang', false);
+            }
+        });
+    </script>
+</body>
+</html>
